@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 
-public class SmtpMailerMailpitTest {
+public class EmailTest {
 
     public static final String PROTOCOL = "http";
     public static final String HOST = "localhost";
@@ -59,11 +59,20 @@ public class SmtpMailerMailpitTest {
 
     @Test
     public void testImap() {
+        String host = System.getProperty("imap.host", System.getenv("IMAP_HOST"));
+        String portStr = System.getProperty("imap.port", System.getenv("IMAP_PORT"));
+        String user = System.getProperty("imap.user", System.getenv("IMAP_USER"));
+        String pass = System.getProperty("imap.pass", System.getenv("IMAP_PASS"));
 
-        final ImapClient imapClient = new ImapClientImpl("imap.gmail.com", 993, null, null);
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                host != null && !host.isBlank() && user != null && pass != null,
+                "Skipping IMAP test: set imap.host, imap.user, and imap.pass (or IMAP_HOST / IMAP_USER / IMAP_PASS)"
+        );
 
+        int port = (portStr != null && !portStr.isBlank()) ? Integer.parseInt(portStr) : 993;
+
+        final ImapClient imapClient = new ImapClientImpl(host, port, user, pass);
         final List<Email> unreadEmail = imapClient.getUnreadMessages();
-        unreadEmail.stream().forEach( email -> Logger.info(email.toString()));
-
+        unreadEmail.forEach(email -> Logger.info(email.toString()));
     }
 }
