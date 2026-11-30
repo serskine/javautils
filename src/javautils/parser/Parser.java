@@ -4,15 +4,36 @@ import javautils.Logger;
 import javautils.Text;
 import javautils.math.Vector;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-public interface Parser<T> {
+public interface Parser<T> extends Serializer<T>, DeSerializer<T> {
 
     default String openTokenParam() { return "{";   }
     default String closeTokenParam() { return "}";  }
     default String paramToken(final String name) { return openTokenParam() + name + closeTokenParam();}
+
+    default int sizeOf(T item) {
+        return describe(item).getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    default void writeBytes(T item, byte[] a, int offset) {
+        assert(offset >= 0);
+        final String desc = describe(item);
+        final byte[] bytes = desc.getBytes(StandardCharsets.UTF_8);
+        assert(bytes.length >= a.length + offset);
+
+        for(int i=0; i<a.length; i++) {
+            bytes[i + offset] = a[i];
+        }
+    }
+
+    default T fromBytes(byte[] a) {
+        final String desc = new String(a);
+        return parse(desc);
+    }
 
     T parse(final String input);
     String describe(T element);
