@@ -21,10 +21,4 @@ public class ProtocolTest {
         }
     };
 
-    public static
-
-    @Test
-    public void sendFromAtoB() throws SocketException {
-
-    }
 }

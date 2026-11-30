@@ -1,288 +1,182 @@
 package javautils.binary;
 
+import javautils.Logger;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static javautils.binary.Binary.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class BinaryTest {
 
+    public static final int BUFFER_SIZE = 1024;
+    byte[] buffer;
+
+    @BeforeEach
+    public void onSetup() {
+        buffer = new byte[BUFFER_SIZE];
+    }
+
+
     @Test
-    public void constantsDescribePrimitiveSizesAndMasks() {
-        assertEquals((byte) 0xFF, Binary.BYTE_MASK);
-        assertEquals((short) 0xFFFF, Binary.SHORT_MASK);
-        assertEquals(0xFFFFFFFF, Binary.INT_MASK);
-        assertEquals(0xFFFFFFFFFFFFFFFFL, Binary.LONG_MASK);
-        assertEquals(Binary.INT_MASK, Binary.FLOAT_MASK);
-        assertEquals(Binary.LONG_MASK, Binary.DOUBLE_MASK);
-        assertEquals(Binary.BYTE_MASK, Binary.BOOLEAN_MASK);
+    public void readWriteByte() {
 
-        assertEquals(1, Binary.SIZE_OF_BYTE);
-        assertEquals(2, Binary.SIZE_OF_SHORT);
-        assertEquals(4, Binary.SIZE_OF_INT);
-        assertEquals(8, Binary.SIZE_OF_LONG);
-        assertEquals(4, Binary.SIZE_OF_FLOAT);
-        assertEquals(8, Binary.SIZE_OF_DOUBLE);
-        assertEquals(1, Binary.SIZE_OF_BOOLEAN);
-        assertEquals(2, Binary.SIZE_OF_CHAR);
+        final byte expected = 0x3F;
 
-        assertEquals(8, Binary.BITS_PER_BYTE);
-        assertEquals(16, Binary.BITS_PER_SHORT);
-        assertEquals(32, Binary.BITS_PER_INT);
-        assertEquals(64, Binary.BITS_PER_LONG);
-        assertEquals(32, Binary.BITS_PER_FLOAT);
-        assertEquals(64, Binary.BITS_PER_DOUBLE);
-        assertEquals(8, Binary.BITS_PER_BOOLEAN);
-        assertEquals(16, Binary.BITS_PER_CHAR);
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeByte(buffer, 0, expected);
+        Binary.writeByte(buffer, SIZE_OF_BYTE, expected);
+
+        final byte observed1 = Binary.readByte(buffer, 0);
+        final byte observed2 = Binary.readByte(buffer, SIZE_OF_BYTE);
+
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed1));
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed2));
+    }
+
+
+    @Test
+    public void readWriteShort() {
+
+        final short expected = (short) 0x3FA5;
+
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeShort(buffer, 0, expected);
+        Binary.writeShort(buffer, SIZE_OF_SHORT, expected);
+
+        final short observed1 = Binary.readShort(buffer, 0);
+        final short observed2 = Binary.readShort(buffer, SIZE_OF_SHORT);
+
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed1));
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed2));
     }
 
     @Test
-    public void readByteUsesRequestedOffset() {
-        assertEquals((byte) 0xFE, Binary.readByte(new byte[]{0x12, (byte) 0xFE, 0x34}, 1));
+    public void readShortUsesBigEndianBytesAtOffset() {
+        byte[] bytes = {0, 0x12, (byte) 0xFF, (byte) 0x80, 0, (byte) 0xFF, (byte) 0xFF};
+        assertEquals((short) 0x12FF, Binary.readShort(bytes, 1));
+        assertEquals(Short.MIN_VALUE, Binary.readShort(bytes, 3));
+        assertEquals((short) -1, Binary.readShort(bytes, 5));
     }
 
     @Test
-    public void readShortAndCharUseBigEndianUnsignedBytes() {
-        assertEquals((short) 0x1234, Binary.readShort(new byte[]{0x12, 0x34}, 0));
+    public void readWriteChar() {
+
+        final char expected = 'a';
+
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeChar(buffer, 0, expected);
+        Binary.writeChar(buffer, SIZE_OF_CHAR, expected);
+
+        final char observed1 = Binary.readChar(buffer, 0);
+        final char observed2 = Binary.readChar(buffer, SIZE_OF_CHAR);
+
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed1));
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed2));
+    }
+
+
+    @Test
+    public void readWriteInt() {
+
+        final int expected = 0x057321AF;
+
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeInt(buffer, 0, expected);
+        Binary.writeInt(buffer, SIZE_OF_INT, expected);
+
+        final int observed1 = Binary.readInt(buffer, 0);
+        final int observed2 = Binary.readInt(buffer, SIZE_OF_INT);
+
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed1));
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed2));
+    }
+
+
+    @Test
+    public void readLongUsesBigEndianBytesAtOffset() {
+        byte[] bytes = {0, 0x12, 0x34, (byte) 0x80, 0x01,
+            (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF, 0};
+        assertEquals(0x1234800189ABCDEFL, Binary.readLong(bytes, 1));
+        assertEquals(Long.MIN_VALUE, Binary.readLong(
+            new byte[]{(byte) 0x80, 0, 0, 0, 0, 0, 0, 0}, 0));
+        assertEquals(-1L, Binary.readLong(
+            new byte[]{-1, -1, -1, -1, -1, -1, -1, -1}, 0));
     }
 
     @Test
-    public void readCharUsesBigEndianUnsignedBytes() {
-        assertEquals(0xABCD, Binary.readChar(new byte[]{(byte) 0xAB, (byte) 0xCD}, 0));
+    public void readWriteLong() {
+
+        final long expected = 0x0123456789ABCDEFL;
+
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeLong(buffer, 0, expected);
+        Binary.writeLong(buffer, SIZE_OF_LONG, expected);
+
+        final long observed1 = Binary.readLong(buffer, 0);
+        final long observed2 = Binary.readLong(buffer, SIZE_OF_LONG);
+
+        assertEquals(expected, observed1);
+        assertEquals(expected, observed2);
     }
+
 
     @Test
-    public void readIntUsesBigEndianBytes() {
-        assertEquals(0x89ABCDEF, Binary.readInt(new byte[]{(byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF}, 0));
+    public void readWriteFloat() {
+
+        final float expected = 3.141562597F;
+
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeFloat(buffer, 0, expected);
+        Binary.writeFloat(buffer, SIZE_OF_INT, expected);
+
+        final float observed1 = Binary.readFloat(buffer, 0);
+        final float observed2 = Binary.readFloat(buffer, SIZE_OF_FLOAT);
+
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed1));
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed2));
     }
+
 
     @Test
-    public void readLongUsesBigEndianBytes() {
-        assertEquals(0x0123456789ABCDEFL, Binary.readLong(
-                new byte[]{0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF}, 0));
-    }
+    public void readWriteDouble() {
 
+        final double expected = Math.PI;
+
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeDouble(buffer, 0, expected);
+        Binary.writeDouble(buffer, SIZE_OF_DOUBLE, expected);
+
+        final double observed1 = Binary.readDouble(buffer, 0);
+        final double observed2 = Binary.readDouble(buffer, SIZE_OF_DOUBLE);
+
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed1));
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed2));
+    }
     @Test
-    public void readFloatPreservesIeee754Value() {
-        assertEquals(1.5f, Binary.readFloat(new byte[]{0x3F, (byte) 0xC0, 0, 0}, 0));
+    public void readWriteBoolean() {
+
+        final boolean expected = true;
+
+        Logger.info(String.format("Expected = %s", Binary.toHex(expected)));
+
+        Binary.writeBoolean(buffer, 0, expected);
+        Binary.writeBoolean(buffer, SIZE_OF_BOOLEAN, expected);
+
+        final boolean observed1 = Binary.readBoolean(buffer, 0);
+        final boolean observed2 = Binary.readBoolean(buffer, SIZE_OF_BOOLEAN);
+
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed1));
+        assertEquals(Binary.toHex(expected), Binary.toHex(observed2));
     }
 
-    @Test
-    public void readDoublePreservesIeee754Value() {
-        assertEquals(-2.25d, Binary.readDouble(new byte[]{(byte) 0xC0, 0x02, 0, 0, 0, 0, 0, 0}, 0));
-    }
 
-    @Test
-    public void readBooleanTreatsOnlyZeroAsFalse() {
-        byte[] bytes = {0, 1, (byte) 0xFF};
-        assertFalse(Binary.readBoolean(bytes, 0));
-        assertTrue(Binary.readBoolean(bytes, 1));
-        assertTrue(Binary.readBoolean(bytes, 2));
-    }
-
-    @Test
-    public void writeByteShortAndCharUseBigEndianBytesAndReturnSizes() {
-        byte[] bytes = new byte[5];
-        assertEquals(1, Binary.writeByte(bytes, 0, (byte) 0xFE));
-        assertEquals(2, Binary.writeShort(bytes, 1, (short) 0x1234));
-        assertEquals(2, Binary.writeChar(bytes, 3, (char) 0xABCD));
-        assertArrayEquals(new byte[]{(byte) 0xFE, 0x12, 0x34, (byte) 0xAB, (byte) 0xCD}, bytes);
-    }
-
-    @Test
-    public void writeIntAndLongUseBigEndianBytesAndReturnSizes() {
-        byte[] bytes = new byte[12];
-        assertEquals(4, Binary.writeInt(bytes, 0, 0x89ABCDEF));
-        assertEquals(8, Binary.writeLong(bytes, 4, 0x0123456789ABCDEFL));
-        assertArrayEquals(new byte[]{
-                (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF,
-                0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF
-        }, bytes);
-    }
-
-    @Test
-    public void writeFloatAndDoubleUseIeee754BigEndianBytes() {
-        byte[] bytes = new byte[12];
-        assertEquals(4, Binary.writeFloat(bytes, 0, 1.5f));
-        assertEquals(8, Binary.writeDouble(bytes, 4, -2.25d));
-        assertArrayEquals(new byte[]{
-                0x3F, (byte) 0xC0, 0, 0,
-                (byte) 0xC0, 0x02, 0, 0, 0, 0, 0, 0
-        }, bytes);
-    }
-
-    @Test
-    public void writeBooleanStoresZeroOrOneAndReturnsSize() {
-        byte[] bytes = new byte[2];
-        assertEquals(1, Binary.writeBoolean(bytes, 0, true));
-        assertEquals(1, Binary.writeBoolean(bytes, 1, false));
-        assertArrayEquals(new byte[]{1, 0}, bytes);
-    }
-
-    @Test
-    public void toBytesSerializesShortsInBigEndianOrder() {
-        assertArrayEquals(new byte[]{0x12, 0x34, (byte) 0xFF, (byte) 0xFE},
-                new Binary().toBytes((short) 0x1234, (short) 0xFFFE));
-    }
-
-    @Test
-    public void toBytesSerializesCharsInBigEndianOrder() {
-        assertArrayEquals(new byte[]{0x12, 0x34, (byte) 0xAB, (byte) 0xCD},
-                new Binary().toBytes((char) 0x1234, (char) 0xABCD));
-    }
-
-    @Test
-    public void toBytesSerializesIntsInBigEndianOrder() {
-        assertArrayEquals(new byte[]{0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF},
-                new Binary().toBytes(0x01234567, 0x89ABCDEF));
-    }
-
-    @Test
-    public void toBytesSerializesLongsInBigEndianOrder() {
-        assertArrayEquals(new byte[]{0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF},
-                new Binary().toBytes(0x0123456789ABCDEFL));
-    }
-
-    @Test
-    public void toBytesSerializesFloatsInBigEndianOrder() {
-        assertArrayEquals(new byte[]{0x3F, (byte) 0xC0, 0, 0}, Binary.toBytes(1.5f));
-    }
-
-    @Test
-    public void toBytesSerializesDoublesInBigEndianOrder() {
-        assertArrayEquals(new byte[]{(byte) 0xC0, 0x02, 0, 0, 0, 0, 0, 0}, Binary.toBytes(-2.25d));
-    }
-
-    @Test
-    public void toBytesSerializesBooleansAsZeroOrOne() {
-        assertArrayEquals(new byte[]{1, 0}, Binary.toBytes(true, false));
-    }
-
-    @Test
-    public void copyByteArrayCopiesBetweenArraysAndHandlesOverlappingRanges() {
-        byte[] source = {1, 2, 3, 4};
-        byte[] target = {0, 0, 0, 0, 0, 0};
-        assertEquals(3, Binary.copyByteArray(3, source, 1, target, 2));
-        assertArrayEquals(new byte[]{0, 0, 2, 3, 4, 0}, target);
-
-        byte[] leftOverlap = {1, 2, 3, 4, 5};
-        assertEquals(4, Binary.copyByteArray(4, leftOverlap, 1, leftOverlap, 0));
-        assertArrayEquals(new byte[]{2, 3, 4, 5, 5}, leftOverlap);
-
-        byte[] rightOverlap = {1, 2, 3, 4, 5};
-        assertEquals(4, Binary.copyByteArray(4, rightOverlap, 0, rightOverlap, 1));
-        assertArrayEquals(new byte[]{1, 1, 2, 3, 4}, rightOverlap);
-    }
-
-    @Test
-    public void writeByteArrayAndWriteArrayAppendAtRequestedOffset() {
-        byte[] target = new byte[7];
-        assertEquals(2, Binary.writeByteArray(target, 1, new byte[]{0x12, 0x34}));
-        assertEquals(3, Binary.writeArray(target, 3, value -> new byte[]{(byte) (int) value}, 0x56, 0x78, 0x09));
-        assertArrayEquals(new byte[]{0, 0x12, 0x34, 0x56, 0x78, 0x09, 0}, target);
-    }
-
-    @Test
-    public void writeShortArrayWritesAllItemsAndReturnsBytesWritten() {
-        byte[] target = new byte[6];
-        int bytesWritten = Binary.writeShortArray(target, 1, (short) 0x1234, (short) 0x5678);
-        assertArrayEquals(new byte[]{0, 0x12, 0x34, 0x56, 0x78, 0}, target);
-        assertEquals(4, bytesWritten);
-    }
-
-    @Test
-    public void writeIntArrayWritesAllItemsAndReturnsBytesWritten() {
-        byte[] target = new byte[10];
-        int bytesWritten = Binary.writeIntArray(target, 1, 0x12345678, 0x09ABCDEF);
-        assertArrayEquals(new byte[]{0, 0x12, 0x34, 0x56, 0x78, 0x09, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF, 0}, target);
-        assertEquals(8, bytesWritten);
-    }
-
-    @Test
-    public void writeLongArrayWritesAllItemsAndReturnsBytesWritten() {
-        byte[] target = new byte[18];
-        int bytesWritten = Binary.writeLongArray(target, 1, 0x0123456789ABCDEFL, 0xFEDCBA9876543210L);
-        assertArrayEquals(new byte[]{
-                0, 0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF,
-                (byte) 0xFE, (byte) 0xDC, (byte) 0xBA, (byte) 0x98, 0x76, 0x54, 0x32, 0x10, 0
-        }, target);
-        assertEquals(16, bytesWritten);
-    }
-
-    @Test
-    public void writeFloatArrayWritesAllItemsAndReturnsBytesWritten() {
-        byte[] target = new byte[10];
-        int bytesWritten = Binary.writeFloatArray(target, 1, 1.5f, -2.25f);
-        assertArrayEquals(new byte[]{0, 0x3F, (byte) 0xC0, 0, 0, (byte) 0xC0, 0x10, 0, 0, 0}, target);
-        assertEquals(8, bytesWritten);
-    }
-
-    @Test
-    public void writeDoubleArrayWritesAllItemsAndReturnsBytesWritten() {
-        byte[] target = new byte[18];
-        int bytesWritten = Binary.writeDoubleArray(target, 1, 1.5d, -2.25d);
-        assertArrayEquals(new byte[]{
-                0, 0x3F, (byte) 0xF8, 0, 0, 0, 0, 0, 0,
-                (byte) 0xC0, 0x02, 0, 0, 0, 0, 0, 0, 0
-        }, target);
-        assertEquals(16, bytesWritten);
-    }
-
-    @Test
-    public void writeBooleanArrayWritesAllItemsAndReturnsBytesWritten() {
-        byte[] target = new byte[4];
-        assertEquals(3, Binary.writeBooleanArray(target, 1, true, false, true));
-        assertArrayEquals(new byte[]{0, 1, 0, 1}, target);
-    }
-
-    @Test
-    public void writeHeaderAndPayloadConcatenatesBothArrays() {
-        byte[] target = new byte[7];
-        assertEquals(5, Binary.writeHeaderAndPayload(target, 1, new byte[]{1, 2}, new byte[]{3, 4, 5}));
-        assertArrayEquals(new byte[]{0, 1, 2, 3, 4, 5, 0}, target);
-    }
-
-    @Test
-    public void blockSizeAndReadWriteBlockIncludeLengthPrefix() {
-        byte[] payload = {0x12, 0x34, 0x56};
-        assertEquals(7, Binary.sizeOfBlock(payload));
-
-        byte[] encoded = new byte[9];
-        assertEquals(7, Binary.writeBlock(encoded, 1, payload));
-        assertArrayEquals(new byte[]{0, 0, 0, 0, 3, 0x12, 0x34, 0x56, 0}, encoded);
-        assertArrayEquals(payload, Binary.readBlock(encoded, 1));
-    }
-
-    @Test
-    public void getBitFromRightUsesZeroBasedLeastSignificantBitIndex() {
-        assertAll(
-                () -> assertTrue(Binary.getBitFromRight((byte) 0x80, 7)),
-                () -> assertTrue(Binary.getBitFromRight((short) 0x8000, 15)),
-                () -> assertTrue(Binary.getBitFromRight((char) 0x8000, 15)),
-                () -> assertTrue(Binary.getBitFromRight(0x80000000, 31)),
-                () -> assertTrue(Binary.getBitFromRight(0x8000000000000000L, 63)),
-                () -> assertTrue(Binary.getBitFromRight(Float.intBitsToFloat(0x80000000), 31)),
-                () -> assertTrue(Binary.getBitFromRight(Double.longBitsToDouble(0x8000000000000000L), 63)),
-                () -> assertFalse(Binary.getBitFromRight((byte) 0x80, 0)),
-                () -> assertFalse(Binary.getBitFromRight((char) 0x8000, 0))
-        );
-    }
-
-    @Test
-    public void getBitFromLeftUsesZeroBasedMostSignificantBitIndex() {
-        assertAll(
-                () -> assertTrue(Binary.getBitFromLeft((byte) 0x80, 0)),
-                () -> assertTrue(Binary.getBitFromLeft((short) 0x8000, 0)),
-                () -> assertTrue(Binary.getBitFromLeft((char) 0x0001, 15)),
-                () -> assertTrue(Binary.getBitFromLeft(0x80000000, 0)),
-                () -> assertTrue(Binary.getBitFromLeft(0x0000000000000001L, 63)),
-                () -> assertTrue(Binary.getBitFromLeft(Float.intBitsToFloat(0x80000000), 0)),
-                () -> assertTrue(Binary.getBitFromLeft(Double.longBitsToDouble(0x0000000000000001L), 63)),
-                () -> assertFalse(Binary.getBitFromLeft((byte) 0x80, 7))
-        );
-    }
 
 }

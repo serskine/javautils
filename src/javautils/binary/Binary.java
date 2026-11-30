@@ -1,6 +1,7 @@
 package javautils.binary;
 
-import java.util.function.BiFunction;
+import javautils.Logger;
+
 import java.util.function.Function;
 
 public class Binary {
@@ -20,8 +21,8 @@ public class Binary {
     public static final int SIZE_OF_LONG = 8;
     public static final int SIZE_OF_FLOAT = 4;
     public static final int SIZE_OF_DOUBLE = 8;
-    public static final int SIZE_OF_BOOLEAN = 1;
     public static final int SIZE_OF_CHAR = 2;
+    public static final int SIZE_OF_BOOLEAN = 1;
 
     public static final int BITS_PER_BYTE = 8;
     public static final int BITS_PER_SHORT = BITS_PER_BYTE * SIZE_OF_SHORT;
@@ -36,18 +37,20 @@ public class Binary {
         return a[offset];
     }
     public static short readShort(byte[] a, int offset) {
-        return (short) ((a[offset] << BITS_PER_BYTE) & (a[offset+1]));
+        return (short) (((a[offset] & 0xFF) << BITS_PER_BYTE) | (a[offset + 1] & 0xFF));
     }
 
     public static int readInt(byte[] a, int offset) {
-        return (readShort(a, offset) << BITS_PER_SHORT) & readInt(a, offset + SIZE_OF_SHORT);
+        return (readShort(a, offset) << BITS_PER_SHORT) | (readShort(a, offset + SIZE_OF_SHORT) & 0xFFFF);
     }
 
     public static long readLong(byte[] a, int offset) {
-        return ((long) readInt(a, offset)) << BITS_PER_INT & ((long) readInt(a, offset + SIZE_OF_INT));
+        int left = readInt(a, offset);
+        int right = readInt(a, offset + SIZE_OF_INT);
+        return ((long) left << BITS_PER_INT) | (right & 0xFFFFFFFFL);
     }
 
-    public static int readChar(byte[] a, int offset) {
+    public static char readChar(byte[] a, int offset) {
         return (char) readShort(a, offset);
     }
 
@@ -56,7 +59,7 @@ public class Binary {
     }
 
     public static double readDouble(byte[] a, int offset) {
-        return Double.longBitsToDouble(readInt(a, offset));
+        return Double.longBitsToDouble(readLong(a, offset));
     }
 
     public static boolean readBoolean(byte[] a, int offset) {
@@ -69,8 +72,9 @@ public class Binary {
     }
 
     public static int writeShort(byte[] a, int offset, short v) {
-        a[offset] = (byte) ((v >>> SIZE_OF_BYTE) & BYTE_MASK);
-        a[offset+1] = (byte) (v & BYTE_MASK);
+        a[offset] = left(v);
+        a[offset+1] = right(v);
+
         return SIZE_OF_SHORT;
     }
 
@@ -86,7 +90,7 @@ public class Binary {
 
     public static int writeLong(byte[] a, int offset, long v) {
         offset += writeInt(a, offset, (int) ((v >>> BITS_PER_INT) & INT_MASK));
-        writeInt(a, offset, (int) ((v >>> BITS_PER_INT) & INT_MASK));
+        writeInt(a, offset, (int) v);
         return SIZE_OF_LONG;
     }
 
@@ -99,7 +103,7 @@ public class Binary {
     }
 
     public static int writeBoolean(byte[] a, int offset, boolean v) {
-        return writeBoolean(a, offset, v);
+        return writeByte(a, offset, (byte) ((v) ? 0xFF : 0x00));
     }
 
 
@@ -319,7 +323,143 @@ public class Binary {
     public static boolean getBitFromRight(double v, int bit) {
         return getBitFromRight(Double.doubleToLongBits(v), bit);
     }
-    
+
+    public static char leftHex(byte v) {
+        final byte x = (byte) ((v & 0xF0) >>> BITS_PER_BYTE/2);
+        return rightHex(x);
+    }
+
+    public static char rightHex(byte x) {
+        byte v = (byte) (x & 0x0F);
+        switch(v) {
+            case 0:  return '0';
+            case 1:  return '1';
+            case 2:  return '2';
+            case 3:  return '3';
+            case 4:  return '4';
+            case 5:  return '5';
+            case 6:  return '6';
+            case 7:  return '7';
+            case 8:  return '8';
+            case 9:  return '9';
+            case 10:  return 'A';
+            case 11:  return 'B';
+            case 12:  return 'C';
+            case 13:  return 'D';
+            case 14:  return 'E';
+            case 15:  return 'F';
+            default:
+                throw new IllegalArgumentException(toBinary(x));
+        }
+    }
+
+
+    public static final String toHex(byte v) {
+        return "" + leftHex(v) + rightHex(v);
+    }
+
+    public static final String toHex(short v) {
+        return toHex(left(v)) + toHex(right(v));
+    }
+
+    public static final String toHex(int v) {
+        return toHex(left(v)) + toHex(right(v));
+    }
+
+    public static final String toHex(long v) {
+        return toHex(left(v)) + toHex(right(v));
+    }
+
+
+    public static final String toHex(float v) {
+        return toHex(left(v)) + toHex(right(v));
+    }
+
+
+    public static final String toHex(double v) {
+        return toHex(left(v)) + toHex(right(v));
+    }
+
+
+
+    public static final String toBinary(byte v) {
+        final StringBuilder sb = new StringBuilder();
+        for(int i=0; i<BITS_PER_BYTE; i++) {
+            sb.append(getBitFromLeft(v, i) ? '1' : '0');
+        }
+        return sb.toString();
+    }
+
+
+    public static final String toBinary(short v) {
+        final StringBuilder sb = new StringBuilder();
+        for(int i=0; i<BITS_PER_SHORT; i++) {
+            sb.append(getBitFromLeft(v, i) ? 1 : 0);
+        }
+        return sb.toString();
+    }
+
+    public static final String toBinary(char v) {
+    final StringBuilder sb = new StringBuilder();
+        for(int i=0; i<BITS_PER_CHAR; i++) {
+            sb.append(getBitFromLeft(v, i) ? 1 : 0);
+        }
+        return sb.toString();
+    }
+
+    public static final String toBinary(int v) {
+        final StringBuilder sb = new StringBuilder();
+        for(int i=0; i<BITS_PER_INT; i++) {
+            sb.append(getBitFromLeft(v, i) ? 1 : 0);
+        }
+        return sb.toString();
+    }
+
+    public static final String toHex(boolean v) {
+        return (v) ? "FF" : "00";
+    }
+
+    public static final String toBinary(long v) {
+        final StringBuilder sb = new StringBuilder();
+        for(int i=0; i<BITS_PER_LONG; i++) {
+            sb.append(getBitFromLeft(v, i) ? 1 : 0);
+        }
+        return sb.toString();
+    }
+
+    public static final String toBinary(float v) {
+        final StringBuilder sb = new StringBuilder();
+        for(int i=0; i<BITS_PER_FLOAT; i++) {
+            sb.append(getBitFromLeft(v, i) ? 1 : 0);
+        }
+        return sb.toString();
+    }
+
+    public static final String toBinary(double v) {
+        final StringBuilder sb = new StringBuilder();
+        for(int i=0; i<BITS_PER_DOUBLE; i++) {
+            sb.append(getBitFromLeft(v, i) ? 1 : 0);
+        }
+        return sb.toString();
+    }
+
+    public static byte left(short v) {  return (byte) ((v & 0xFF00) >> 8);    }
+    public static byte left(char v) {  return (byte) ((v & 0xFF00) >> 8);    }
+    public static short left(int v) {  return (short) ((v & 0xFFFF0000) >> 16);    }
+    public static int left(long v) {  return (int) ((v & 0xFFFFFFFF00000000L) >> 32);    }
+
+    public static short left(float v) { return left(Float.floatToIntBits(v));   }
+    public static int left(double v) { return left(Double.doubleToLongBits(v)); }
+
+    public static byte right(short v) { return (byte) (v & 0x00FF); }
+
+    public static byte right(char v) { return (byte) (v & 0x00FF); }
+
+    public static short right(int v) { return (short) (v & 0x0000FFFF); }
+    public static int right(long v) { return (int) (v & 0x00000000FFFFFFFFL); }
+
+    public static short right(float v) { return right(Float.floatToIntBits(v)); }
+
+    public static int right(double v) { return right(Double.doubleToLongBits(v)); }
+
 }
-
-

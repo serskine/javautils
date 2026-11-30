@@ -28,6 +28,9 @@ public final class PacketParser<Payload> implements Parser<Packet<Payload>> {
     @Override
     public String describe(final Packet<Payload> packet) {
         Objects.requireNonNull(packet, "packet");
+        if (packet.getMessageId() == null) {
+            throw new IllegalArgumentException("Packet message ID is required");
+        }
         byte[] payload = describePayload(packet);
         if (packet.getMessageId().numParts() > 1 && payload.length == 0) {
             throw new IllegalArgumentException("Multipart payload fragments must not be empty");

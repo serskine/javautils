@@ -16,8 +16,8 @@ class PacketAssemblerTest {
     private final InetSocketAddress sender = new InetSocketAddress("127.0.0.1", 1234);
 
     private PacketParser.Fragment<String> fragment(int id, int attempt, int part, int count, byte[] bytes) {
-        return new PacketParser.Fragment<>(new Packet<>(
-            new MessageId(DESTINATION, id, attempt, part, count), DESTINATION, null), bytes, true);
+        return new PacketParser.Fragment<>(packetWithMetadata(
+            new MessageId(DESTINATION, id, attempt, part, count), DESTINATION, null, null, null), bytes, true);
     }
 
     private PacketParser.Fragment<String> fragment(int id, int part, int count, String text) {
@@ -31,9 +31,9 @@ class PacketAssemblerTest {
         assertTrue(assembler.accept(fragment(1, 0, 1, 2, new byte[] {utf8[1]}), sender).isEmpty());
         Packet<String> complete = parser.parsePayload(assembler.accept(
             fragment(1, 0, 0, 2, new byte[] {utf8[0]}), sender).orElseThrow());
-        assertEquals("\u00e9", complete.getPayload().orElseThrow());
-        assertEquals(0, complete.messageId().part());
-        assertEquals(2, complete.messageId().numParts());
+        assertEquals("\u00e9", complete.payload().orElseThrow());
+        assertEquals(0, complete.getMessageId().part());
+        assertEquals(2, complete.getMessageId().numParts());
     }
 
     @Test
@@ -44,13 +44,13 @@ class PacketAssemblerTest {
         assembler.accept(fragment(1, 1, 0, 2, new byte[] {'c'}), sender);
         assembler.accept(fragment(1, 0, 2, "d"), otherSender);
         assertEquals("aA", parser.parsePayload(assembler.accept(
-            fragment(1, 1, 2, "A"), sender).orElseThrow()).getPayload().orElseThrow());
+            fragment(1, 1, 2, "A"), sender).orElseThrow()).payload().orElseThrow());
         assertEquals("bB", parser.parsePayload(assembler.accept(
-            fragment(2, 1, 2, "B"), sender).orElseThrow()).getPayload().orElseThrow());
+            fragment(2, 1, 2, "B"), sender).orElseThrow()).payload().orElseThrow());
         assertEquals("cC", parser.parsePayload(assembler.accept(
-            fragment(1, 1, 1, 2, new byte[] {'C'}), sender).orElseThrow()).getPayload().orElseThrow());
+            fragment(1, 1, 1, 2, new byte[] {'C'}), sender).orElseThrow()).payload().orElseThrow());
         assertEquals("dD", parser.parsePayload(assembler.accept(
-            fragment(1, 1, 2, "D"), otherSender).orElseThrow()).getPayload().orElseThrow());
+            fragment(1, 1, 2, "D"), otherSender).orElseThrow()).payload().orElseThrow());
     }
 
     @Test
@@ -63,7 +63,7 @@ class PacketAssemblerTest {
             assembler.accept(fragment(1, 1, 3, "b"), sender));
         assembler.accept(fragment(1, 0, 2, "a"), sender);
         PacketParser.Fragment<String> wrongReply = new PacketParser.Fragment<>(
-            new Packet<>(new MessageId(DESTINATION, 1, 0, 1, 2),
+            packetWithMetadata(new MessageId(DESTINATION, 1, 0, 1, 2),
                 DESTINATION, new Address("::1", 12), null, null), new byte[] {'b'}, true);
         assertThrows(IllegalArgumentException.class, () -> assembler.accept(wrongReply, sender));
         assertTrue(assembler.accept(fragment(1, 0, 2, "a"), sender).isEmpty());
