@@ -74,5 +74,4 @@ public class Graph<Vertex, Path> {
         parentsOfVertex.remove(vertex);
         childrenOfVertex.remove(vertex);
     }
-
 }

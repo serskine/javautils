@@ -1,6 +1,58 @@
 # javautils
 Java Utilities
 
+## Maven
+
+The library requires Java 21 or later. Once a release has been published to
+Maven Central, add it with the published version:
+
+```xml
+<dependency>
+    <groupId>ca.mepcoinvestments</groupId>
+    <artifactId>javautils</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
+
+### Publishing a release
+
+Releases are uploaded to the [Central Publisher Portal](https://central.sonatype.com/)
+by GitHub Actions and must be approved manually in the Portal. Before the first
+release:
+
+1. Register and verify the `ca.mepcoinvestments` namespace in the Portal. This
+   requires control of the corresponding domain and DNS; see
+   [namespace verification](https://central.sonatype.org/register/namespace/).
+2. Generate a [Portal user token](https://central.sonatype.org/publish/generate-portal-token/).
+3. Generate a passphrase-protected GPG signing key and publish its public key to
+   a [Central-supported keyserver](https://central.sonatype.org/publish/requirements/gpg/).
+   Store the private key and passphrase securely; never commit them.
+4. Add repository Actions secrets `CENTRAL_USERNAME` and `CENTRAL_PASSWORD`
+   containing the Portal token's username and password, `MAVEN_GPG_PRIVATE_KEY`
+   containing the ASCII-armored exported private signing key, and
+   `MAVEN_GPG_PASSPHRASE` containing its passphrase.
+
+Set the POM to an unused, non-snapshot version and commit it. Create and publish
+a GitHub release whose tag is `v` followed by that exact version, for example
+`v1.0.0`. The workflow checks the tag, runs the Maven build and tests with Java
+21, signs the POM and binary, source and Javadoc JARs, and uploads a deployment.
+After the workflow succeeds, review the validated deployment in the Portal and
+publish it there. Maven Central versions are immutable.
+
+The release is blocked until the existing failing tests are fixed. In particular,
+the SMTP test requires a local Mailpit service, and other unit tests currently
+fail without it. The workflow intentionally does not skip test failures.
+
+If a workflow fails or an upload's outcome is uncertain, inspect both the
+workflow log and Portal deployments before retrying. Resolve or drop any
+existing unpublished deployment as appropriate; never retry an already
+published version. For a correction after publication, prepare a new version.
+Ordinary local builds do not need release credentials: run `mvn verify` with
+Java 21 or later. To build a signed bundle without uploading, configure a GPG
+key and `MAVEN_GPG_PASSPHRASE`, then run
+`mvn -B -Prelease -Dcentral.skipUpload=true deploy`; the bundle is written under
+`target/central-publishing/`.
+
 ## UDP packet transport (`javautils.protocol`)
 
 `UdpProtocol.send(UdpPacket)` sends the entire packet in a binary `UDP1` envelope to

@@ -462,4 +462,30 @@ public class Binary {
 
     public static int right(double v) { return right(Double.doubleToLongBits(v)); }
 
+    public static int compare(byte[] a, byte[] b) {
+        if (a.length != b.length) {
+            throw new IllegalArgumentException(String.format("byte arrays are not the same length. (%s != %s)", a.length, b.length));
+        }
+        return compare(a, 0, b, 0, Math.max(a.length, b.length));
+    }
+    /**
+     *
+     * @param a is the left array
+     * @param idxA is where we start comparing
+     * @param b is the right array
+     * @param idxB is where we start comparing
+     * @param numCmp is the number of bytes we compare
+     * @return 0 if all bytes the same
+     *         -(i+1) where a[i] < b[i]
+     *         (i+1) where a[i] > b[i]
+     */
+    public static int compare(byte[] a, int idxA, byte[] b, int idxB, int numCmp) {
+        int cmp = 0;
+
+        for(int i=0; i<numCmp && cmp==0; i++) {
+            cmp = (a[i]<0) ? -(i+1) : (a[i]>0) ? (i+1) : 0;
+        }
+        return cmp;
+    }
+
 }
